@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  # Next.js Uygulaması (Frontend)
+  web:
+    build:
+      context: ./next
+      dockerfile: Dockerfile
+    container_name: turkcap_next
+    ports:
+      - "3000:3000"
+      - "5555:5555"  # <-- 1. BURASI EKLENDİ (Next.js'in 5000 portunu hariciye açar)
+    volumes:
+      - ./next:/app
+      - next_node_modules:/app/node_modules  # <-- BURASI GÜNCELLENDİ
+      - /app/.next
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://myuser:mypassword@postgres:5432/turkcap_db?schema=public
+      - WATCHPACK_POLLING=true  # <-- 1. BURASI EKLENDİ (Windows'ta anlık güncellemeyi garanti eder)
+      - CHOKIDAR_USEPOLLING=true  # <-- 2. Node.js dosya izleyicisi için
+    env_file:
+      - ./next/.env    # <-- 2. BURASI EKLENDİ (.env dosyasını otomatik okur)
+    depends_on:
+      - postgres
+
+  # PostgreSQL Veritabanı
+  postgres:
+    image: postgres:15-alpine
+    container_name: turkcap_db
+    restart: always
+    environment:
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mypassword
+      POSTGRES_DB: turkcap_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
+  next_node_modules:  # <-- BURASI EKLENDİ

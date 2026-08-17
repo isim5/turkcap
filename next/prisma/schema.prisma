@@ -1,0 +1,98 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL") // 1. Veritabanı bağlantı yolu eklendi
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// 1. KULLANICI MODELİ
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  googleId       String          @id
+  username       String?         @unique
+  avatarUrl      String?
+  score          Int             @default(0)
+  surveyResponse SurveyResponse?
+  labels         Label[]
+  createdAt      DateTime        @default(now())
+  role           Role            @default(USER)
+}
+
+// 2. E-POSTA HAVUZU
+model EmailSubmission {
+  email String @id
+}
+
+// 3. ANKET CEVABI MODELİ
+model SurveyResponse {
+  userGoogleId String @id
+  user         User   @relation(fields: [userGoogleId], references: [googleId], onDelete: Cascade)
+  answers      Json
+}
+
+// ==========================================
+// 4. VERİ ETİKETLEME MODÜLÜ MODELLERİ
+// ==========================================
+
+// 8. Madde: Admin Taslak ve Yayın Durumları
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum LabelStatus {
+  DRAFT
+  COMPLETED
+}
+
+// Kategori modeli (Örn: "Doğa", "Geleneksel Sanatlar" vb.)
+model Category {
+  id          String        @id @default(uuid())
+  name        String
+  description String?       @db.Text           // Kategori açıklaması eklendi
+  status      PublishStatus @default(DRAFT)    // 8. Madde: Taslak / Yayında durumu
+  images      Image[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+// Etiketlenecek Görsel Modeli
+model Image {
+  id         String        @id @default(uuid())
+  url        String        @db.Text           // Uzun URL'ler için Text
+  question   String?       @db.Text           // Soru metni
+  categoryId String
+  category   Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  status     PublishStatus @default(PUBLISHED)// 8. Madde: Taslak / Yayında durumu
+  labels     Label[]
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+}
+
+// Kullanıcının Görsel İçin Verdiği Etiket Cevabı
+model Label {
+  id           String      @id @default(uuid())
+  imageId      String
+  image        Image       @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  userGoogleId String
+  user         User        @relation(fields: [userGoogleId], references: [googleId], onDelete: Cascade)
+  description  String      @db.Text           // 8 - 20 kelimelik açıklama cümlesi
+  keywords     String[]                       // 3 adet anahtar kelime
+  status       LabelStatus @default(DRAFT)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([imageId, userGoogleId])          // Bir kullanıcı aynı resmi sadece 1 kez etiketler
+}
+// 5. Madde: Dinamik Sistem Ayarları ve Kural Motoru Modeli
+model SystemConfig {
+  key       String   @id // "labeling_rules"
+  value     Json     // { minWords, maxWords, bannedWords }
+  updatedAt DateTime @updatedAt
+}
